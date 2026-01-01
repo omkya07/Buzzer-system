@@ -1,0 +1,101 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Quiz Buzzer — Admin panel</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .history { margin-top:12px; max-height:300px; overflow:auto; }
+    .history pre{ background:rgba(0,0,0,0.25); padding:10px; border-radius:8px; font-size:13px; }
+  </style>
+</head>
+<body>
+  <div style="max-width:980px;margin:20px auto">
+    <div class="card">
+      <div class="header">
+        <div>
+          <div class="h-title">Quiz Buzzer — Admin panel</div>
+        </div>
+        <div class="h-sub ts" id="conn">Connected</div>
+      </div>
+
+      <div style="display:flex;gap:18px;flex-wrap:wrap">
+        <div style="flex:1;min-width:300px">
+          <strong>Connected Players</strong>
+          <ul id="players" class="user-list" style="margin-top:8px"></ul>
+
+          <div style="margin-top:12px">
+            <strong>Top 10</strong>
+            <ol id="top3" style="margin-top:8px"></ol>
+          </div>
+
+          <div style="margin-top:12px">
+            <strong>Controls</strong>
+            <div class="admin-controls">
+              <button id="reset" class="btn">Reset</button>
+              <button id="download" class="btn ghost">Download History</button>
+              <button id="sync" class="btn ghost">Sync</button>
+            </div>
+          </div>
+        </div>
+
+        <div style="width:320px">
+          <strong>History (snapshots)</strong>
+          <div class="history" id="history"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io();
+  const playersEl = document.getElementById('players');
+  const top3El = document.getElementById('top3');
+  const historyEl = document.getElementById('history');
+  const resetBtn = document.getElementById('reset');
+  const downloadBtn = document.getElementById('download');
+  const syncBtn = document.getElementById('sync');
+
+  socket.on('userList', (list) => {
+    playersEl.innerHTML = ''; list.forEach(n=>{
+      const li = document.createElement('li'); li.textContent = n; playersEl.appendChild(li);
+    });
+  });
+
+  socket.on('top3', (arr) => {
+    top3El.innerHTML = '';
+    if(!arr || arr.length===0){
+      top3El.innerHTML = '<li>--- none ---</li>'; return;
+    }
+    arr.forEach((r) => {
+      const li = document.createElement('li');
+      li.innerHTML = `<strong>${r.name}</strong> <span class="ts">(${new Date(r.timestamp).toLocaleString()})</span>`;
+      top3El.appendChild(li);
+    });
+  });
+
+  socket.on('history', (h) => {
+    historyEl.innerHTML = '';
+    if(!h || h.length===0){ historyEl.innerHTML = '<div class="ts">No history yet</div>'; return; }
+    h.slice().reverse().forEach(snap => {
+      const pre = document.createElement('pre');
+      let text = `Captured at: ${new Date(snap.capturedAt).toLocaleString()}\n`;
+      snap.results.forEach((r, i) => {
+        text += `${i+1}. ${r.name} — ${new Date(r.timestamp).toLocaleString()}\n`;
+      });
+      pre.textContent = text;
+      historyEl.appendChild(pre);
+    });
+  });
+
+  resetBtn.addEventListener('click', ()=> socket.emit('reset'));
+  downloadBtn.addEventListener('click', ()=> { window.location = '/download-history'; });
+  syncBtn.addEventListener('click', ()=> socket.emit('requestState'));
+
+  // request initial state
+  socket.emit('requestState');
+</script>
+</body>
+</html>

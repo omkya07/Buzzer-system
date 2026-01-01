@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Player Buzzer</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+    body {
+        background: radial-gradient(circle, #00125A, #000);
+        color: #fff;
+        text-align: center;
+        font-family: Arial, sans-serif;
+    }
+    h2 { font-size: 32px; margin-top: 20px; }
+    #buzzer {
+        width: 250px;
+        height: 250px;
+        border-radius: 50%;
+        font-size: 36px;
+        font-weight: bold;
+        background: red;
+        border: 6px solid yellow;
+        cursor: pointer;
+        box-shadow: 0 0 40px yellow;
+    }
+    #buzzer:disabled {
+        background: gray;
+        border-color: #555;
+        cursor: not-allowed;
+    }
+    #timer {
+        margin-top: 30px;
+        font-size: 40px;
+        font-weight: bold;
+        color: #00FFEA;
+    }
+</style>
+</head>
+<body>
+
+<h2>Buzzer System - Player</h2>
+
+<button id="buzzer">BUZZ</button>
+<div id="timer"></div>
+
+<script>
+const socket = io();
+let playerName = "";
+
+while (!playerName) {
+    playerName = prompt("Enter your Name:");
+}
+
+socket.emit("register", playerName);
+
+const buzzerBtn = document.getElementById("buzzer");
+const timerDisplay = document.getElementById("timer");
+let interval;
+
+buzzerBtn.addEventListener("click", () => {
+    socket.emit("buzz");
+    buzzerBtn.disabled = true;
+});
+
+socket.on("firstBuzz", ({ firstBuzzAt }) => {
+  const start = new Date(firstBuzzAt).getTime();
+  
+  interval = setInterval(() => {
+      const now = Date.now();
+      const diff = Math.floor((now - start) / 1000);
+      timerDisplay.textContent = "Timer: " + diff + "s";
+  }, 1000);
+});
+
+socket.on("lockBuzzer", () => {
+    buzzerBtn.disabled = true;
+});
+
+socket.on("reset", () => {
+    buzzerBtn.disabled = false;
+    timerDisplay.textContent = "";
+    clearInterval(interval);
+});
+</script>
+</body>
+</html>
